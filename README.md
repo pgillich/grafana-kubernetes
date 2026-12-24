@@ -13,61 +13,45 @@ Table panel can have external link, which is configured on Pod listing panels to
 
 The example setup looks like:
 
-```text
-     ┌──────────────────────────────────────────┐     ┌──────────────────────┐
-     │                                          │     │                      │
-     │                 Grafana                  │     │     Adapter Pod      │
-     │                                          │     │                      │
-     │   ┌──────────────┐    ┌──────────────┐   │     │   ┌──────────────┐   │
-     │   │              │    │              │   │     │   │              │   │
-     │   │  Pod info:   │    │   JSON API   │   │     │   │   kubectl    │   │
-     │   │ Table, Stat  │◄───┤   datasurce  │◄──┼─────┼───┤     ext      │   │
-┌────┼───┤ panel plugin │    │    plugin    │   │     │   │              │   │
-│    │   │              │    │              │   │     │   │              │   │
-│    │   └──────────────┘    └──────────────┘   │     │   └──────▲───────┘   │
-│    │                                          │     │          │           │
-│    │   ┌──────────────┐    ┌──────────────┐   │     │   ┌──────┴───────┐   │     ┌──────────────┐
-│    │   │              │    │              │   │     │   │              │   │     │              │
-│    │   │  Pod info:   │    │   JSON API   │   │     │   │   kubectl    │   │     │  Kubernetes  │
-│    │   │ Table, Stat  │◄───┤   datasurce  │◄──┼─────┼───┤    proxy     │◄──┼─────┤     API      │
-├────┼───┤ panel plugin │    │    plugin    │   │     │   │              │   │     │              │
-│    │   │              │  ┌─┤              │   │     │   │              │   │     │              │
-│    │   └──────────────┘  │ └──────────────┘   │     │   └──────────────┘   │     └──────┬───────┘
-│    │                     │                    │     │                      │            │
-│    │   ┌──────────────┐  │ ┌──────────────┐   │     │   ┌──────────────┐   │            │
-│    │   │              │◄─┘ │              │   │     │   │              │   │            │
-│    │   │  Pod logs:   │    │   JSON API   │   │     │   │    nginx,    │   │            │
-│    │   │    Table     │◄───┤   datasurce  │◄──┼─────┼───┤   lines to   │◄──┼────────────┘
-│    │   │ panel plugin │    │    plugin    │   │     │   │     JSON     │   │
-│    │   │              │    │              │   │     │   │              │   │
-│    │   └──────────────┘    └──────────────┘   │     │   └──────────────┘   │
-│    │           ▲                              │     │                      │
-│    │           │                              │     └──────────────────────┘
-│    │           │                              │
-│    │           │                              │
-│    │           │                              │
-│    │           │                              │     ┌──────────────────────┐
-│    │           │                              │     │                      │
-│    │           │                              │     │      Loki Pod        │
-│    │           │                              │     │                      │
-│    │           │           ┌──────────────┐   │     │   ┌──────────────┐   │
-│    │           │           │              │   │     │   │              │   │
-│    │           │           │     Loki     │   │     │   │              │   │
-│    │           └───────────┤   datasurce  │◄──┼─────┼───┤    Loki      │   │
-│    │                       │    plugin    │   │     │   │              │   │
-│    │                       │              │   │     │   │              │   │
-│    │                       └──────────────┘   │     │   └──────────────┘   │
-│    │                                          │     │                      │
-│    └──────────────────────────────────────────┘     └──────────────────────┘
-│
-│
-│                ┌──────────────┐
-│                │              │
-│     link to    │    Kiali     │
-└───────────────►│   or other   │
-                 │   dashboard  │
-                 │              │
-                 └──────────────┘
+```mermaid
+flowchart LR
+    subgraph Grafana
+        direction LR
+        P1["Pod info:<br/>Table, Stat panel plugin"]
+        D1["JSON API<br/>datasource plugin"]
+        P2["Pod info:<br/>Table, Stat panel plugin"]
+        D2["JSON API<br/>datasource plugin"]
+        P3["Pod logs:<br/>Table panel plugin"]
+        D3["JSON API<br/>datasource plugin"]
+        D4["Loki<br/>datasource plugin"]
+    end
+
+    subgraph Adapter["Adapter Pod"]
+        EXT["kubectl ext<br/>:8003"]
+        PROXY["kubectl proxy<br/>:8001"]
+        NGINX["nginx,<br/>lines to JSON<br/>:8002"]
+    end
+
+    subgraph LokiPod["Loki Pod"]
+        LOKI["Loki"]
+    end
+
+    K8S["Kubernetes API"]
+    KIALI["Kiali or other<br/>dashboard"]
+
+    D1 --> P1
+    D2 --> P2
+    D2 --> P3
+    D3 --> P3
+    D4 --> P3
+    EXT --> D1
+    PROXY --> D2
+    PROXY --> EXT
+    NGINX --> D3
+    LOKI --> D4
+    K8S --> PROXY
+    K8S --> NGINX
+    P1 -- "link to" --> KIALI
 ```
 
 There are several options to run a demo Kubernetes on laptop, see more details here: [Environment for comparing several on-premise Kubernetes distributions (K3s, MicroK8s, KinD, kubeadm)](https://faun.pub/environment-for-comparing-several-on-premise-kubernetes-distributions-k3s-kind-kubeadm-a53675a80a00). The `make all` command deploys JSON API datasource plugin with configuration. The [pgillich-tree-panel](https://github.com/pgillich/grafana-tree-panel) plugin is also included.
